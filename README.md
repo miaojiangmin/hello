@@ -147,6 +147,8 @@ docs/{product,architecture}/
 | AC-11 输入安全 | 纯文本存储与渲染，ESLint `react/no-danger` 禁用 `dangerouslySetInnerHTML` | 单元 + E2E |
 | AC-12 可观测 | `events` 表 5 个漏斗事件 + pino 结构化日志 + Sentry（可选） | 集成（写入 events） |
 
+首屏预算实测（`next build` 输出 + 真实 Chrome 传输量）：填写页 First Load JS **111 kB**（gzip），页面全部 script 传输约 150 kB，低于产品 6.2 的 200 kB 上限。为达成该预算，Sentry 客户端 SDK 改为「配置了 `NEXT_PUBLIC_SENTRY_DSN` 才在浏览器空闲时动态加载」，未配置时完全不进首屏包。
+
 ## 7. 关键机制
 
 - **slug**：`randomBytes` 拒绝采样取 10 位 Base62，唯一索引 + DB 正则约束，冲突重试 3 次。

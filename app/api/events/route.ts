@@ -1,4 +1,4 @@
-import { jsonOk, withApi } from '@/server/http/respond';
+import { emptyOk, withApi } from '@/server/http/respond';
 import { assertSameOrigin, getClientIp, readJsonBody } from '@/server/request';
 import { consumeRateLimit } from '@/server/rate-limit';
 import { recordEvent } from '@/server/services/event-service';
@@ -16,15 +16,16 @@ export const POST = withApi<Record<string, never>>(async (request, { requestId }
     assertSameOrigin(request);
     const ipHash = sha256WithSalt('ip', getClientIp(request));
     const limit = consumeRateLimit('events', ipHash);
-    if (!limit.allowed) return jsonOk({ ok: true }, { status: 204, requestId });
+    // 204 不能带响应体，统一用 emptyOk
+    if (!limit.allowed) return emptyOk({ status: 204, requestId });
 
     const body = await readJsonBody(request);
     const parsed = eventPayloadSchema.safeParse(body);
-    if (!parsed.success) return jsonOk({ ok: true }, { status: 204, requestId });
+    if (!parsed.success) return emptyOk({ status: 204, requestId });
 
     await recordEvent(parsed.data.name, parsed.data.pollId ?? null, parsed.data.props);
   } catch {
     // 静默：埋点失败不影响业务
   }
-  return jsonOk({ ok: true }, { status: 204, requestId });
+  return emptyOk({ status: 204, requestId });
 });

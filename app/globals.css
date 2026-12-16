@@ -56,7 +56,11 @@
     box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
   }
 
-  .btn {
+  /* 按钮基础样式：btn-primary / btn-secondary / btn-danger 都继承 */
+  .btn,
+  .btn-primary,
+  .btn-secondary,
+  .btn-danger {
     display: inline-flex;
     min-height: 2.75rem;
     align-items: center;
@@ -66,11 +70,17 @@
     padding-inline: 1rem;
     font-size: 15px;
     font-weight: 500;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
     transition: background-color 150ms ease, border-color 150ms ease;
     cursor: pointer;
   }
 
-  .btn:disabled {
+  .btn:disabled,
+  .btn-primary:disabled,
+  .btn-secondary:disabled,
+  .btn-danger:disabled {
     cursor: not-allowed;
     opacity: 0.6;
   }

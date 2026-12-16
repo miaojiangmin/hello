@@ -262,7 +262,7 @@ export function FillForm({ poll, canViewResults }: FillFormProps) {
         </p>
       ) : null}
 
-      <div className="sticky bottom-0 mt-4 bg-gradient-to-t from-slate-50 via-slate-50 pb-4 pt-3">
+      <div className="sticky bottom-0 mt-4 bg-slate-50 pb-4 pt-3 shadow-[0_-10px_18px_-16px_rgba(15,23,42,0.25)]">
         <button type="submit" className="btn-primary w-full" disabled={submitting}>
           {submitting ? '提交中…' : '提交投票'}
         </button>
