@@ -1,0 +1,26 @@
+# 依赖与构建产物
+node_modules/
+.pnpm-store/
+.next/
+out/
+dist/
+coverage/
+
+# 环境变量（仅提交 .env.example）
+.env
+.env.local
+.env.*.local
+
+# 测试与临时产物
+playwright-report/
+test-results/
+*.tsbuildinfo
+/tmp/
+backups/
+
+# 系统文件
+.DS_Store
+*.log
+
+# 交付压缩包
+*.tar.gz

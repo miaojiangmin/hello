@@ -1,0 +1,124 @@
+name: ci
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app_password
+          POSTGRES_DB: voting_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d voting_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://app:app_password@localhost:5432/voting_test?schema=public
+      APP_SECRET: ci-app-secret-0123456789abcdef0123456789
+      HASH_SALT: ci-hash-salt-0123456789
+      PUBLIC_BASE_URL: http://localhost:3000
+      LOG_LEVEL: silent
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma generate
+      - run: pnpm db:deploy
+      - run: pnpm test:integration
+
+  e2e:
+    runs-on: ubuntu-latest
+    needs: [quality]
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app_password
+          POSTGRES_DB: voting
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U app -d voting"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://app:app_password@localhost:5432/voting?schema=public
+      APP_SECRET: ci-app-secret-0123456789abcdef0123456789
+      HASH_SALT: ci-hash-salt-0123456789
+      PUBLIC_BASE_URL: http://localhost:3100
+      E2E_BASE_URL: http://localhost:3100
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm prisma generate
+      - run: pnpm db:deploy
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
+
+  image:
+    runs-on: ubuntu-latest
+    needs: [integration, e2e]
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t hello-voting:${{ github.sha }} .
+      # 仅在配置了 registry 凭据时推送，避免阻塞无凭据场景
+      - if: ${{ secrets.REGISTRY_USER != '' }}
+        run: echo "${{ secrets.REGISTRY_TOKEN }}" | docker login ghcr.io -u "${{ secrets.REGISTRY_USER }}" --password-stdin
+      - if: ${{ secrets.REGISTRY_USER != '' }}
+        run: docker tag hello-voting:${{ github.sha }} ghcr.io/${{ github.repository }}:${{ github.sha }}
+      - if: ${{ secrets.REGISTRY_USER != '' }}
+        run: docker push ghcr.io/${{ github.repository }}:${{ github.sha }}
